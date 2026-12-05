@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Para el amor de mi vida 💗</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none}
+  canvas{display:block}
+  #cons{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+  #texto{
+    position:fixed; left:0; right:0; bottom:calc(env(safe-area-inset-bottom,0px) + 6%);
+    padding:0 28px; text-align:center; color:#ffd3ec; z-index:3;
+    font-family:Georgia,serif; font-style:italic;
+    font-size:clamp(14px,4vw,18px); line-height:1.55;
+    text-shadow:0 0 10px rgba(255,95,184,.6);
+    opacity:0; transition:opacity 3s; pointer-events:none;
+  }
+  #fecha{display:block; margin-bottom:10px; font-style:normal; letter-spacing:.2em; color:#fff}
+  #texto.visible{opacity:1}
+  #inicio{
+    position:fixed; inset:0; z-index:10; display:flex; align-items:center; justify-content:center;
+    background:rgba(0,0,0,.4); color:#fff; text-align:center; padding:0 30px;
+    font-family:'Great Vibes',cursive; font-size:clamp(34px,10vw,54px);
+    text-shadow:0 0 14px #ff5fb8; transition:opacity 1.5s;
+  }
+  #inicio.oculto{opacity:0; pointer-events:none}
+  #musica{
+    position:fixed; top:calc(env(safe-area-inset-top,0px) + 14px); right:14px; z-index:5;
+    width:44px; height:44px; border-radius:50%; border:1px solid rgba(255,150,210,.6);
+    background:rgba(255,95,184,.15); color:#fff; font-size:20px;
+    display:none; align-items:center; justify-content:center;
+  }
+  #secreto{
+    position:fixed; top:calc(env(safe-area-inset-top,0px) + 14px); left:14px; z-index:5;
+    width:44px; height:44px; border:none; background:none; color:#fff;
+    opacity:.2; display:none; align-items:center; justify-content:center; padding:0;
+  }
+  #secreto svg{width:20px; height:20px}
+  #cuenta{
+    position:fixed; inset:0; z-index:20; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; text-align:center; padding:0 24px;
+    background:rgba(2,0,10,.8); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+    opacity:0; pointer-events:none; transition:opacity 1.2s;
+  }
+  #cuenta.abierta{opacity:1; pointer-events:auto}
+  .msg{
+    font-family:'Great Vibes',cursive; font-size:clamp(38px,11vw,62px); line-height:1.15;
+    color:#fff; margin-bottom:26px;
+    text-shadow:0 0 10px #ff5fb8,0 0 28px #ff5fb8,0 0 56px #a24cff;
+  }
+  #num{display:flex; gap:10px; justify-content:center}
+  .caja{
+    min-width:66px; padding:12px 6px; border:1px solid rgba(255,150,210,.45);
+    border-radius:14px; background:rgba(255,95,184,.08);
+  }
+  .caja b{display:block; font:600 clamp(26px,8vw,38px) Georgia,serif; color:#fff; text-shadow:0 0 12px #ff5fb8}
+  .caja span{font:11px system-ui,sans-serif; letter-spacing:.15em; text-transform:uppercase; color:#ffb8dc}
+  .hoy{font-family:'Great Vibes',cursive; font-size:clamp(34px,10vw,52px); color:#fff; text-shadow:0 0 18px #ff5fb8}
+  .peq{margin-top:22px; font:italic 15px Georgia,serif; color:#ffd3ec}
+  .cerrar{margin-top:30px; font:12px system-ui,sans-serif; color:#ffb8dc; opacity:.6}
+  .llego{display:flex; flex-direction:column; align-items:center}
+  .mapa{display:block; max-width:86vw; max-height:56vh; margin-top:18px; border-radius:6px; box-shadow:0 0 34px rgba(255,95,184,.35)}
+</style>
+</head>
+<body>
+
+<canvas id="cons"></canvas>
+
+<div id="texto">
+  <span id="fecha">01 · 01 · 2026</span>
+  El día que inició todo, el día que no me imaginé encontrar a la persona que me complementaba, el día más feliz de mi vida 💗
+</div>
+
+<button id="musica" aria-label="Música">♫</button>
+<button id="secreto" aria-label="Sorpresa">
+  <svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" fill="currentColor"/></svg>
+</button>
+
+<div id="cuenta">
+  <div class="msg" id="msgC">Me muero de ganas por verte 💗</div>
+  <div id="num"></div>
+  <div class="peq" id="peq">para el 20 de diciembre</div>
+  <div class="cerrar">toca para cerrar</div>
+</div>
+
+<div id="inicio">Toca para abrir tu regalo 💗</div>
+<audio id="audio" src="musica.mp3" loop preload="auto"></audio>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ================= ESCENA ================= */
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.1, 1000);
+camera.position.set(0, 26, 55);
+scene.add(camera);
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.appendChild(renderer.domElement);
+
+const uniforms = { uTime:{value:0}, uPixel:{value:renderer.getPixelRatio()} };
+
+function puntoRedondo(){
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32,32,0,32,32,32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)');
+  gr.addColorStop(0.4, 'rgba(255,255,255,0.6)');
+  gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0,0,64,64);
+  return new THREE.CanvasTexture(c);
+}
+const texPunto = puntoRedondo();
+
+/* ================= ESTRELLAS DE FONDO (titilan) ================= */
+(function(){
+  const n = 5500, p = new Float32Array(n*3), c = new Float32Array(n*3);
+  const s = new Float32Array(n), r = new Float32Array(n);
+  const tonos = [new THREE.Color(0xffffff), new THREE.Color(0xffd6ec), new THREE.Color(0xc9d8ff), new THREE.Color(0xffe9c4)];
+  for(let i=0;i<n;i++){
+    const R = 150 + Math.random()*250;
+    const th = Math.random()*Math.PI*2, ph = Math.acos(2*Math.random()-1);
+    p[i*3] = R*Math.sin(ph)*Math.cos(th);
+    p[i*3+1] = R*Math.cos(ph);
+    p[i*3+2] = R*Math.sin(ph)*Math.sin(th);
+    const t = tonos[Math.floor(Math.random()*tonos.length)];
+    const b = 0.5 + Math.random()*0.5;
+    c[i*3]=t.r*b; c[i*3+1]=t.g*b; c[i*3+2]=t.b*b;
+    s[i] = Math.random() < 0.05 ? 6 : 1.6 + Math.random()*2.4;
+    r[i] = Math.random();
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(p,3));
+  g.setAttribute('aColor', new THREE.BufferAttribute(c,3));
+  g.setAttribute('aSize', new THREE.BufferAttribute(s,1));
+  g.setAttribute('aRand', new THREE.BufferAttribute(r,1));
+  const m = new THREE.ShaderMaterial({
+    uniforms:{uTime:uniforms.uTime, uPixel:uniforms.uPixel},
+    transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+    vertexShader:`
+      uniform float uTime; uniform float uPixel;
+      attribute vec3 aColor; attribute float aSize; attribute float aRand;
+      varying vec3 vColor; varying float vA;
+      void main(){
+        vec4 mv = modelViewMatrix*vec4(position,1.0);
+        gl_Position = projectionMatrix*mv;
+        float tw = 0.55 + 0.45*sin(uTime*(0.8+aRand*2.0) + aRand*60.0);
+        gl_PointSize = aSize*uPixel*(0.8+tw*0.6);
+        vColor = aColor; vA = tw;
+      }`,
+    fragmentShader:`
+      varying vec3 vColor; varying float vA;
+      void main(){
+        float d = length(gl_PointCoord-0.5);
+        if(d>0.5) discard;
+        float a = pow(1.0-d*2.0,1.6);
+        gl_FragColor = vec4(vColor, a*(0.4+0.6*vA));
+      }`
+  });
+  scene.add(new THREE.Points(g, m));
+})();
+
+/* ================= GALAXIA ================= */
+const N = 90000;              // si tu celular va lento, baja a 50000
+const RADIO = 10, BRAZOS = 3, TORSION = 0.5;
+const cCentro = new THREE.Color(0xff6fc0);
+const cBorde  = new THREE.Color(0x6a4cff);
+const cNucleo = new THREE.Color(0xffd9ee);
+const cJoven  = new THREE.Color(0xbfd6ff);
+
+const pos = new Float32Array(N*3), col = new Float32Array(N*3);
+const siz = new Float32Array(N),   rnd = new Float32Array(N);
+const g3 = () => (Math.random()+Math.random()+Math.random()-1.5)/1.5;
+
+for(let i=0;i<N;i++){
+  let x,y,z,c;
+  if(Math.random() < 0.18){
+    const r = Math.pow(Math.random(),2)*2.4;
+    const th = Math.random()*Math.PI*2, ph = Math.acos(2*Math.random()-1);
+    x = r*Math.sin(ph)*Math.cos(th);
+    y = r*Math.cos(ph)*0.55;
+    z = r*Math.sin(ph)*Math.sin(th);
+    c = cNucleo.clone().lerp(cCentro, Math.random()*0.7);
+    siz[i] = 0.7 + Math.random()*1.0;
+  } else {
+    const r = Math.pow(Math.random(),1.5)*RADIO;
+    const brazo = (i % BRAZOS)/BRAZOS*Math.PI*2;
+    const ang = brazo + r*TORSION;
+    const esp = 0.3 + r*0.12;
+    x = Math.cos(ang)*r + g3()*esp;
+    z = Math.sin(ang)*r + g3()*esp;
+    y = g3()*0.45*(1 - r/RADIO*0.5);
+    c = cCentro.clone().lerp(cBorde, Math.min(1, r/RADIO));
+    if(Math.random() < 0.08) c = cJoven.clone();
+    c.offsetHSL((Math.random()-0.5)*0.04, 0, (Math.random()-0.5)*0.08);
+    siz[i] = Math.random() < 0.04 ? 3.2 : 0.8 + Math.random()*1.5;
+  }
+  pos[i*3]=x; pos[i*3+1]=y; pos[i*3+2]=z;
+  col[i*3]=c.r; col[i*3+1]=c.g; col[i*3+2]=c.b;
+  rnd[i] = Math.random();
+}
+
+const geo = new THREE.BufferGeometry();
+geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+geo.setAttribute('aColor',   new THREE.BufferAttribute(col,3));
+geo.setAttribute('aSize',    new THREE.BufferAttribute(siz,1));
+geo.setAttribute('aRand',    new THREE.BufferAttribute(rnd,1));
+
+const matGal = new THREE.ShaderMaterial({
+  uniforms, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+  vertexShader:`
+    uniform float uTime; uniform float uPixel;
+    attribute vec3 aColor; attribute float aSize; attribute float aRand;
+    varying vec3 vColor;
+    void main(){
+      float r = length(position.xz);
+      float a = uTime * 0.35 / (r*0.6 + 1.5);
+      float c = cos(a), s = sin(a);
+      vec3 p = position;
+      p.x = position.x*c - position.z*s;
+      p.z = position.x*s + position.z*c;
+      vec4 mv = modelViewMatrix * vec4(p, 1.0);
+      float parpadeo = 0.78 + 0.22*sin(uTime*2.0 + aRand*40.0);
+      gl_PointSize = aSize * parpadeo * uPixel * (30.0 / -mv.z);
+      gl_Position = projectionMatrix * mv;
+      vColor = aColor;
+    }`,
+  fragmentShader:`
+    varying vec3 vColor;
+    void main(){
+      float d = length(gl_PointCoord - 0.5);
+      if(d > 0.5) discard;
+      float a = pow(1.0 - d*2.0, 2.0);
+      gl_FragColor = vec4(vColor, a*0.55);
+    }`
+});
+
+const galaxia = new THREE.Group();
+galaxia.add(new THREE.Points(geo, matGal));
+
+const brillo = new THREE.Sprite(new THREE.SpriteMaterial({
+  map:texPunto, color:0xff8fcf, transparent:true, opacity:0.5,
+  depthWrite:false, blending:THREE.AdditiveBlending
+}));
+brillo.scale.set(7,7,1);
+galaxia.add(brillo);
+
+for(let i=0;i<18;i++){
+  const r = 2 + Math.random()*7.5;
+  const ang = (i%BRAZOS)/BRAZOS*Math.PI*2 + r*TORSION + (Math.random()-0.5)*0.4;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+    map:texPunto,
+    color:new THREE.Color().copy(cCentro).lerp(cBorde, r/RADIO),
+    transparent:true, opacity:0.07, depthWrite:false, blending:THREE.AdditiveBlending
+  }));
+  sp.position.set(Math.cos(ang)*r, (Math.random()-0.5)*0.3, Math.sin(ang)*r);
+  const s = 3 + Math.random()*4;
+  sp.scale.set(s,s,1);
+  galaxia.add(sp);
+}
+galaxia.rotation.z = 0.15;
+scene.add(galaxia);
+
+/* ================= CORAZÓN DE PARTÍCULAS ================= */
+const NC = 2600, hp = new Float32Array(NC*3);
+for(let i=0;i<NC;i++){
+  const t = Math.random()*Math.PI*2;
+  const x = 16*Math.pow(Math.sin(t),3);
+  const y = 13*Math.cos(t) - 5*Math.cos(2*t) - 2*Math.cos(3*t) - Math.cos(4*t);
+  const s = Math.random() < 0.7 ? 1 : Math.random();
+  hp[i*3]   = x*0.1*s + (Math.random()-0.5)*0.12;
+  hp[i*3+1] = y*0.1*s + (Math.random()-0.5)*0.12;
+  hp[i*3+2] = (Math.random()-0.5)*0.3;
+}
+const hGeo = new THREE.BufferGeometry();
+hGeo.setAttribute('position', new THREE.BufferAttribute(hp,3));
+const hMat = new THREE.PointsMaterial({
+  size:0.2, map:texPunto, color:0xff4fa3, transparent:true, opacity:0,
+  depthWrite:false, blending:THREE.AdditiveBlending
+});
+const corazon = new THREE.Points(hGeo, hMat);
+corazon.position.set(0, 0.5, -14);
+camera.add(corazon);
+
+/* ================= CONSTELACIÓN: las estrellas del cielo viajan y forman el nombre =================
+   No se agregan estrellas nuevas: son estrellas normales repartidas por el cielo
+   que, al tocar la pantalla, se desplazan hasta su lugar en las letras y se unen con líneas. */
+const LET = {
+  M:{w:3,  s:[[[0,4],[0,0],[1.5,2],[3,0],[3,4]]]},
+  I:{w:1,  s:[[[.5,0],[.5,4]]]},
+  L:{w:2.5,s:[[[0,0],[0,4],[2.5,4]]]},
+  D:{w:2.8,s:[[[0,0],[0,4],[1.5,4],[2.8,3],[2.8,1],[1.5,0],[0,0]]]},
+  R:{w:2.8,s:[[[0,4],[0,0],[2,0],[2.8,.8],[2.8,1.4],[2,2.2],[0,2.2]],[[1.4,2.2],[2.8,4]]]},
+  E:{w:2.8,s:[[[2.8,0],[0,0],[0,4],[2.8,4]],[[0,2],[2,2]]]},
+  T:{w:3,  s:[[[0,0],[3,0]],[[1.5,0],[1.5,4]]]},
+  H:{w:3,  s:[[[0,0],[0,4]],[[3,0],[3,4]],[[0,2],[3,2]]]}
+};
+const NOMBRE = "MILDRETH";
+const T_LINEAS = 3.8;              // segundo en que empiezan a unirse con líneas
+const SD = 0.17;                   // segundos que tarda cada línea
+const RS = Array.from({length:400}, Math.random);   // azar fijo (no cambia al girar el celular)
+const cons = document.getElementById('cons');
+const cx = cons.getContext('2d');
+let CW, CH, segs = [], cstars = [], consEnd = 0, ss = null, nextSS = 0;
+
+function layoutCons(){
+  const d = Math.min(devicePixelRatio, 2);
+  CW = innerWidth; CH = innerHeight;
+  cons.width = CW*d; cons.height = CH*d;
+  cx.setTransform(d,0,0,d,0,0);
+  const GAP = 1, sy = 1.45;
+  const totalW = [...NOMBRE].reduce((a,ch,i)=>a+LET[ch].w+(i?GAP:0), 0);
+  const u = Math.min(CW*0.86/totalW, CH*0.2/(4*sy));
+  let x = (CW - totalW*u)/2;
+  const y0 = CH*0.1;
+  segs = []; const map = {}; let tt = T_LINEAS, idx = 0;
+
+  const get = (p) => {
+    const k = Math.round(p[0])+','+Math.round(p[1]);
+    if(!(k in map)){
+      const a = RS[idx*5], b = RS[idx*5+1], c = RS[idx*5+2], e = RS[idx*5+3], f = RS[idx*5+4];
+      idx++;
+      map[k] = {
+        to: p,
+        from: [CW*(0.06+0.88*a), CH*(0.3+0.58*b)],   // empieza en el cielo, debajo del nombre
+        td: 0.2 + c*1.0,                              // cuándo sale
+        dur: 1.8 + e*0.6,                             // cuánto tarda en llegar
+        arc: (f-0.5)*CH*0.12,                         // curvita del viaje
+        ph: f*6.28, tl: null
+      };
+    }
+    return map[k];
+  };
+
+  [...NOMBRE].forEach(ch=>{
+    LET[ch].s.forEach(st=>{
+      for(let i=0;i<st.length-1;i++){
+        const A = get([x+st[i][0]*u,   y0+st[i][1]*u*sy]);
+        const B = get([x+st[i+1][0]*u, y0+st[i+1][1]*u*sy]);
+        segs.push({A, B, t0:tt});
+        if(A.tl === null) A.tl = tt;
+        if(B.tl === null) B.tl = tt+SD;
+        tt += SD;
+      }
+      tt += 0.1;
+    });
+    x += (LET[ch].w+GAP)*u;
+  });
+  cstars = Object.values(map);
+  consEnd = tt;
+}
+
+function posEstrella(s, t){
+  const k = Math.max(0, Math.min(1, (t - s.td)/s.dur));
+  const e = k < 0.5 ? 4*k*k*k : 1 - Math.pow(-2*k+2, 3)/2;
+  return [
+    s.from[0] + (s.to[0]-s.from[0])*e,
+    s.from[1] + (s.to[1]-s.from[1])*e + Math.sin(k*Math.PI)*s.arc
+  ];
+}
+
+function dibujarCons(t, T){
+  cx.clearRect(0,0,CW,CH);
+
+  if(t > 0){
+    cx.save();
+    cx.lineCap = 'round';
+    cx.shadowColor = '#ff7ac8'; cx.shadowBlur = 6;
+    cx.strokeStyle = 'rgba(255,205,232,.5)'; cx.lineWidth = 1;
+    for(const s of segs){
+      const p = Math.max(0, Math.min(1, (t-s.t0)/SD));
+      if(p <= 0) continue;
+      cx.beginPath();
+      cx.moveTo(s.A.to[0], s.A.to[1]);
+      cx.lineTo(s.A.to[0]+(s.B.to[0]-s.A.to[0])*p, s.A.to[1]+(s.B.to[1]-s.A.to[1])*p);
+      cx.stroke();
+    }
+    cx.restore();
+  }
+
+  cstars.forEach(s=>{
+    const p = posEstrella(s, t);
+    // al principio es una estrella más del cielo; cuando una línea la alcanza, brilla un poco más
+    const g = (t > s.tl) ? Math.min(1, (t - s.tl)/0.7) : 0;
+    const tw = 0.75 + 0.25*Math.sin(T*2.2 + s.ph);
+    const r = (1.1 + g*1.4)*tw;
+    cx.save();
+    cx.globalAlpha = 0.8 + 0.2*g;
+    cx.shadowColor = '#ff9fd4'; cx.shadowBlur = 3 + g*11;
+    cx.fillStyle = '#fff';
+    cx.beginPath(); cx.arc(p[0], p[1], r, 0, 6.283); cx.fill();
+    cx.restore();
+  });
+
+  // estrella fugaz de vez en cuando (cuando ya terminó el nombre)
+  if(t > consEnd+1 && !ss && T > nextSS){
+    ss = {x:CW*(0.45+Math.random()*0.5), y:CH*(0.05+Math.random()*0.25), t:T};
+    nextSS = T + 6 + Math.random()*6;
+  }
+  if(ss){
+    const k = (T-ss.t)/1.0;
+    if(k > 1){ ss = null; }
+    else {
+      const x = ss.x - k*CW*0.35, y = ss.y + k*CH*0.12;
+      const gr = cx.createLinearGradient(x, y, x+80, y-26);
+      gr.addColorStop(0, 'rgba(255,255,255,'+(1-k)+')');
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      cx.strokeStyle = gr; cx.lineWidth = 2;
+      cx.beginPath(); cx.moveTo(x,y); cx.lineTo(x+80,y-26); cx.stroke();
+    }
+  }
+}
+layoutCons();
+
+/* ================= CONTADOR SECRETO ================= */
+// meses empiezan en 0: 11 = diciembre. Formato: (año, mes, día, hora, minuto)
+const FIN = new Date(2026, 11, 20, 0, 0, 0);
+const pad = n => String(n).padStart(2,'0');
+const panel = document.getElementById('cuenta');
+let timer = null;
+
+new Image().src = 'mapa.jpg';      // la deja lista para que salga al instante
+let llego = false;
+function actualizar(){
+  const d = FIN - new Date();
+  const el = document.getElementById('num');
+  if(d <= 0){
+    if(!llego){
+      llego = true;
+      document.getElementById('msgC').style.display = 'none';
+      document.getElementById('peq').style.display = 'none';
+      el.innerHTML = '<div class="llego"><div class="hoy">¡Hoy es el día! 💗</div>'
+        + '<img class="mapa" src="mapa.jpg" alt="El cielo estrellado sobre Tarija"></div>';
+    }
+    return;
+  }
+  const dias = Math.floor(d/864e5);
+  const h = Math.floor(d%864e5/36e5);
+  const m = Math.floor(d%36e5/6e4);
+  const s = Math.floor(d%6e4/1e3);
+  el.innerHTML = [[dias,'días'],[h,'horas'],[m,'min'],[s,'seg']]
+    .map(([v,l]) => '<div class="caja"><b>'+pad(v)+'</b><span>'+l+'</span></div>').join('');
+}
+document.getElementById('secreto').addEventListener('click', ()=>{
+  actualizar();
+  panel.classList.add('abierta');
+  clearInterval(timer);
+  timer = setInterval(actualizar, 1000);
+});
+panel.addEventListener('click', ()=>{
+  panel.classList.remove('abierta');
+  clearInterval(timer);
+});
+
+/* ================= INICIO, MÚSICA, ARRASTRE Y ANIMACIÓN ================= */
+const t0 = performance.now();
+let inicio = null, textoOk = false, hAlpha = 0;
+const audio = document.getElementById('audio');
+const btnMusica = document.getElementById('musica');
+
+document.getElementById('inicio').addEventListener('click', function(){
+  this.classList.add('oculto');
+  inicio = performance.now();
+  btnMusica.style.display = 'flex';
+  document.getElementById('secreto').style.display = 'flex';
+  audio.currentTime = 0;
+  audio.play().catch(()=>{});
+});
+btnMusica.addEventListener('click', ()=>{
+  if(audio.paused){ audio.play().catch(()=>{}); btnMusica.textContent = '♫'; }
+  else { audio.pause(); btnMusica.textContent = '✕'; }
+});
+
+let drag = false, lx = 0, ly = 0, tx = 0, ty = 0, rx = 0, ry = 0;
+addEventListener('pointerdown', e => { drag = true; lx = e.clientX; ly = e.clientY; });
+addEventListener('pointerup', () => drag = false);
+addEventListener('pointermove', e => {
+  if(!drag) return;
+  ty += (e.clientX-lx)*0.006;
+  tx += (e.clientY-ly)*0.004;
+  tx = Math.max(-0.6, Math.min(0.6, tx));
+  lx = e.clientX; ly = e.clientY;
+});
+
+function animar(){
+  requestAnimationFrame(animar);
+  const now = performance.now();
+  const T = (now - t0)/1000;
+  const t = inicio === null ? 0 : (now - inicio)/1000;
+  uniforms.uTime.value = T;
+
+  const k = Math.min(t/7, 1);
+  const e = 1 - Math.pow(1-k, 3);
+  camera.position.set(Math.sin(T*0.1)*2*e, 26 - 15*e, 55 - 30*e);
+  camera.lookAt(0, 0, 0);
+
+  rx += (tx-rx)*0.05; ry += (ty-ry)*0.05;
+  galaxia.rotation.x = rx;
+  galaxia.rotation.y = ry + T*0.01;
+
+  dibujarCons(t, T);
+
+  if(t > consEnd+0.8 && !textoOk){
+    document.getElementById('texto').classList.add('visible');
+    textoOk = true;
+  }
+  hAlpha += ((t > consEnd+2 ? 1 : 0) - hAlpha)*0.02;
+  hMat.opacity = hAlpha*0.9;
+  const latido = 1 + 0.07*Math.pow(Math.sin(T*3), 2);
+  corazon.scale.set(latido, latido, latido);
+
+  renderer.render(scene, camera);
+}
+animar();
+
+addEventListener('resize', ()=>{
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  layoutCons();
+});
+</script>
+</body>
+</html>
